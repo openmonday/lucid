@@ -26,7 +26,14 @@ function copyStatic(browser, output) {
   const katexOutput = join(output, "vendor", "katex");
   cpSync(staticDir, output, { recursive: true });
   mkdirSync(katexOutput, { recursive: true });
-  cpSync(join(katex, "katex.min.css"), join(katexOutput, "katex.min.css"));
+  // Chrome resolves relative URLs in injected CSS against the host document.
+  // Let Chrome substitute the installed extension ID; Firefox resolves URLs
+  // against the stylesheet itself and uses a different extension scheme.
+  const css = readFileSync(join(katex, "katex.min.css"), "utf8");
+  const fontBase = "chrome-extension://__MSG_@@extension_id__/vendor/katex/fonts/";
+  writeFileSync(join(katexOutput, "katex.min.css"), browser === "chrome"
+    ? css.replaceAll("url(fonts/", `url(${fontBase}`)
+    : css);
   cpSync(join(katex, "fonts"), join(katexOutput, "fonts"), { recursive: true });
   if (browser === "firefox") {
     const manifest = JSON.parse(readFileSync(join(staticDir, "manifest.json"), "utf8"));

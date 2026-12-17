@@ -39,6 +39,22 @@ test("builds Chrome and Firefox artifacts outside the project directory", async 
   checkBundles(chrome);
   checkBundles(firefox);
 
+  await t.test("injected KaTeX fonts resolve to packaged files, not the local Markdown directory", () => {
+    for (const dist of [chrome, firefox]) {
+      const css = readFileSync(join(dist, "vendor/katex/katex.min.css"), "utf8");
+      const base = dist === chrome ? "file:///notes/example.md" : "moz-extension://lucid/vendor/katex/katex.min.css";
+      const urls = [...css.replaceAll("__MSG_@@extension_id__", "lucid").matchAll(/url\(([^)]+)\)/g)];
+      assert.ok(urls.length > 0);
+      for (const [, ref] of urls) {
+        const url = new URL(ref, base);
+        assert.equal(url.protocol, dist === chrome ? "chrome-extension:" : "moz-extension:");
+        assert.equal(url.host, "lucid");
+        assert.match(url.pathname, /^\/vendor\/katex\/fonts\//);
+        assert.ok(readFileSync(join(dist, url.pathname)).length > 0);
+      }
+    }
+  });
+
   const manifest = verifyFirefoxBuild(firefox);
   assert.deepEqual(manifest.background, { scripts: ["background.js"], type: "module" });
   assert.deepEqual(manifest.options_ui, { page: "options.html", open_in_tab: false });
